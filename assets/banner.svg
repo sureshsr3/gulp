@@ -29,5 +29,5 @@
     <circle cx="700" cy="320" r="16"/>
   </g>
   <text x="560" y="200" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="96" font-weight="200" letter-spacing="30" fill="#eefcff">GULP</text>
-  <text x="566" y="254" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" letter-spacing="6" fill="#7dd3fc" fill-opacity="0.85">HOLD TO BREATHE IN  ·  LET GO TO BLOW OUT</text>
+  <text x="546" y="254" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#7dd3fc" fill-opacity="0.85">HOLD TO BREATHE IN  ·  LET GO TO BLOW OUT</text>
 </svg>
