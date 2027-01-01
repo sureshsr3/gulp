@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>GULP</title>
+<style>
+html,body{margin:0;height:100%;background:#031a26;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,Segoe UI,sans-serif;color:#e0f2fe}
+canvas{display:block;width:100vw;height:100vh}
+.hidden{display:none !important}
+
+/* ---- home page ---- */
+#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 0%,#0d4a5e 0%,#072234 42%,#020b14 100%);overflow:hidden;z-index:4;font-family:'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif}
+#home .bub{position:absolute;bottom:-40px;border-radius:50%;border:1px solid rgba(186,230,253,.16);animation-name:rise;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes rise{from{transform:translateY(0)}to{transform:translateY(-115vh)}}
+#home .orb{position:relative;width:240px;height:240px;margin-bottom:28px}
+#home .orb i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(125,211,252,.3);animation:breathe 7s ease-in-out infinite}
+#home .orb i:nth-child(2){inset:26px;border-color:rgba(125,211,252,.18);animation-delay:.4s}
+#home .orb i:nth-child(3){inset:56px;border:0;background:radial-gradient(circle at 40% 35%,#e0f7ff,#38bdf8 45%,#0c4a6e 100%);box-shadow:0 0 70px rgba(56,189,248,.4);animation-delay:.8s}
+@keyframes breathe{0%,100%{transform:scale(.92);opacity:.7}50%{transform:scale(1.06);opacity:1}}
+#home h1{margin:0;font-weight:200;font-size:clamp(48px,8vw,96px);letter-spacing:.42em;padding-left:.42em;color:#eefcff;text-shadow:0 0 30px rgba(125,211,252,.35)}
+#home .play{margin-top:40px;font:inherit;font-size:13px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;padding:16px 46px;border-radius:999px;border:1px solid rgba(186,230,253,.45);background:rgba(186,230,253,.06);color:#e0f2fe;cursor:pointer;transition:background .3s,color .3s,transform .3s,border-color .3s}
+#home .play:hover{background:#e0f2fe;color:#06283a;border-color:#e0f2fe;transform:translateY(-2px)}
+#home .soundRow{position:absolute;bottom:26px;left:0;right:0;text-align:center}
+#home .muteBtn{border:0;background:none;color:rgba(186,230,253,.5);letter-spacing:.2em;text-transform:uppercase;font-size:11px;padding:6px 10px}
+#home .muteBtn:hover{color:#e0f2fe}
+
+/* ---- stage path (map) : background shifts with the depth band ---- */
+#map{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,var(--top,#0f5c73),#03141f 75%);transition:background 1s ease;z-index:3}
+#mapTop{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#03141fee,#03141f00);z-index:5}
+#mapTop b{font-size:20px;letter-spacing:2px}
+#mapTop span{color:#7dd3fc;font-size:14px}
+#mapTop .right{display:flex;gap:12px;align-items:center}
+#scroll{position:absolute;top:0;bottom:0;left:0;right:0;overflow-y:auto;overflow-x:hidden}
+#path{position:relative;margin:0 auto;width:360px}
+#path svg{position:absolute;left:0;top:0;pointer-events:none}
+.node{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;border:4px solid #155e75;background:#0a2c3d;color:#4b7f93;box-sizing:border-box;cursor:default}
+.node.done{background:#2dd4bf;border-color:#99f6e4;color:#042f2e;cursor:pointer}
+.node.cur{background:#fde68a;border-color:#fef9c3;color:#422006;cursor:pointer;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(253,230,138,.65)}70%{box-shadow:0 0 0 16px rgba(253,230,138,0)}100%{box-shadow:0 0 0 0 rgba(253,230,138,0)}}
+#marker{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#bae6fd;box-shadow:0 0 14px #7dd3fc;transition:left .9s ease-in-out,top .9s ease-in-out;pointer-events:none;z-index:3}
+
+/* ---- overlay (stage cleared / failed) ---- */
+#ov{position:fixed;inset:0;background:rgba(3,20,31,.75);display:flex;align-items:center;justify-content:center;z-index:10}
+#ov .card{background:#0a2c3d;border:2px solid #155e75;border-radius:18px;padding:26px 30px;text-align:center;min-width:280px;max-width:90vw}
+#ov h2{margin:0 0 10px;font-size:28px}
+#ov p{margin:6px 0;color:#7dd3fc}
+#ov .big{font-size:48px;font-weight:900;color:#f0f9ff;margin:10px 0}
+#ov .btns{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+#ov button{font:inherit;font-weight:700;padding:10px 18px;border-radius:12px;border:0;background:#155e75;color:#f0f9ff;cursor:pointer}
+#ov button.pri{background:#fde68a;color:#422006}
+</style>
+</head>
+<body>
+<canvas id="c" class="hidden"></canvas>
+
+<div id="home">
+  <div class="orb"><i></i><i></i><i></i></div>
+  <h1>GULP</h1>
+  <button class="play" onclick="showMap()">Dive in</button>
+  <div class="soundRow"><button class="muteBtn" onclick="toggleMute()">Sound on</button></div>
+</div>
+
+<div id="map" class="hidden">
+  <div id="mapTop"><b>GULP</b><div class="right"><span id="mapInfo"></span><button class="navBtn" onclick="showHome()">Home</button><button class="muteBtn" onclick="toggleMute()">Sound on</button></div></div>
+  <div id="scroll"><div id="path"></div></div>
+</div>
+
+<div id="ov" class="hidden"><div class="card">
+  <h2 id="ovT"></h2>
+  <div class="big" id="ovB"></div>
+  <p id="ovS"></p>
+  <div class="btns" id="ovBtns"></div>
+</div></div>
+
+<script>
+// GULP (Deep Dive): you are a diver. Hold to breathe in (gold and thorns chase you, drag to steer),
+// let go to blow out (everything near you is blasted away).
+// 100 stages on a path, through four depth bands: Shallows, Reef, Trench, Abyss.
+const W = 800, H = 600, M = 34;
+const TOTAL_STAGES = 100;
+const KIND = {
+  g: { r: 7,  pull: 900, maxP: 520 },           // gold coin
+  r: { r: 8,  base: 170, pull: 700, maxP: 480 },// rare gem: fast, only pulled by a big breath
+  t: { r: 12, base: 80,  pull: 300, maxP: 170 },// thorn (sea urchin)
+  d: { r: 7,  base: 250, pull: 220, maxP: 380 },// dart (barb fish)
+  b: { r: 24, base: 45,  pull: 110, maxP: 95 }  // boulder (barnacled rock)
+};
+const CAP = { t: 14, d: 10, b: 3 };
+const RARE_HOLD = 1.5;                          // seconds of holding before rare gems get pulled
+
+// Stage settings. k runs from 0 (stage 1) to 1 (stage 100).
+function stageCfg(n) {
+  const k = (n - 1) / (TOTAL_STAGES - 1);
+  return {
+    goal: Math.round(30 + 8 * (n - 1)),   // score needed to clear
+    pull: 1 + 0.7 * k,                     // how hard breathing in pulls
+    speed: 1 + 0.6 * k,                    // thorn / dart / boulder speed
+    spawn: 1 + 1.2 * k,                    // how often things spawn
+    cough: 3.5 - 1.0 * k                   // seconds of holding before a cough
+  };
+}
+
+// Combo multiplier: each coin (and each smash) in one breath raises it. Max x5.
+const multOf = combo => Math.min(5, 1 + 0.2 * combo);
+
+// Depth bands: visual theme only.
+const BANDS = {
+  Shallows: { top: '#0f5c73', mid: '#0a3d52', bot: '#062a3a', bed: '#0b2f3d', kelp: 'rgba(22,101,52,0.8)',  edge: '#2ec4d6', beam: 'rgba(186,230,253,0.05)' },
+  Reef:     { top: '#0e6b5c', mid: '#0a4a44', bot: '#06302c', bed: '#0d3b33', kelp: 'rgba(21,128,61,0.85)', edge: '#34d399', beam: 'rgba(204,251,241,0.05)' },
+  Trench:   { top: '#2e2a6b', mid: '#1e1b4b', bot: '#120f30', bed: '#170f3a', kelp: 'rgba(76,29,149,0.7)',  edge: '#818cf8', beam: 'rgba(199,210,254,0.04)' },
+  Abyss:    { top: '#1a0b2e', mid: '#0d0520', bot: '#05010d', bed: '#0a0316', kelp: 'rgba(88,28,135,0.6)',  edge: '#c084fc', beam: 'rgba(233,213,255,0.03)' }
+};
+function bandOf(n) {
+  const name = n <= 25 ? 'Shallows' : n <= 60 ? 'Reef' : n <= 85 ? 'Trench' : 'Abyss';
+  return { name, ...BANDS[name] };
+}
+
+// ---------- progress ----------
+let progress = { unlocked: 1, best: {} };
+try {
+  const saved = JSON.parse(localStorage.getItem('gulp-progress') || 'null');
+  if (saved && saved.unlocked) progress = saved;
+} catch (e) {}
+function saveProgress() { try { localStorage.setItem('gulp-progress', JSON.stringify(progress)); } catch (e) {} }
+
+// ---------- sound (synthesized, no files) ----------
+let AC = null, muted = false;
+try { muted = localStorage.getItem('gulp-muted') === '1'; } catch (e) {}
+function audioCtx() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(freq, type, dur, vol, slideTo) {
+  const a = audioCtx();
+  if (!a || muted) return;
+  const t = a.currentTime, o = a.createOscillator(), gn = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t + dur);
+}
+const snd = {
+  inhale: () => tone(196, 'sine', 0.35, 0.09, 330),                                   // breath drawn in
+  hold: f => tone(110 + 160 * f, 'sine', 0.45, 0.04 + 0.05 * f),                      // hold hum climbs toward the cough
+  coin: n => tone(988 * Math.pow(2, Math.min(n || 0, 12) / 24), 'sine', 0.12, 0.12),  // pitch climbs through a breath
+  gem: () => tone(1320, 'triangle', 0.25, 0.18, 1760),
+  smash: () => tone(220, 'square', 0.25, 0.08, 60),
+  cough: () => tone(320, 'triangle', 0.25, 0.14, 160),
+  blast: b => tone(140, 'triangle', 0.35, 0.05 + 0.15 * b, 45),                       // the thump
+  hum: b => { if (b < 0.2) return; tone(70, 'sawtooth', 0.9, 0.16 * b, 42); tone(105, 'sine', 0.9, 0.08 * b, 62); },
+  win: () => { tone(523, 'triangle', 0.25, 0.18); setTimeout(() => tone(659, 'triangle', 0.25, 0.18), 120); setTimeout(() => tone(784, 'triangle', 0.4, 0.2), 240); },
+  fail: () => tone(200, 'sawtooth', 0.6, 0.18, 50)
+};
+function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem('gulp-muted', muted ? '1' : '0'); } catch (e) {}
+  document.querySelectorAll('.muteBtn').forEach(b => { b.textContent = muted ? 'Sound off' : 'Sound on'; });
+}
+
+// ---------- canvas ----------
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+let DPR = 1, sc = 1, ox = 0, oy = 0;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  cv.width = Math.round(innerWidth * DPR);
+  cv.height = Math.round(innerHeight * DPR);
+  sc = Math.min(cv.width / W, cv.height / H);
+  ox = (cv.width - W * sc) / 2;
+  oy = (cv.height - H * sc) / 2;
+  if (mode === 'map') renderMap(false);
+}
+
+const ptr = { x: W / 2, y: H / 2 };
+let mode = 'home', S = null, lastWon = 0, TIME = 0;
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function setPtr(e) {
+  const r = cv.getBoundingClientRect();
+  ptr.x = ((e.clientX - r.left) * DPR - ox) / sc;
+  ptr.y = ((e.clientY - r.top) * DPR - oy) / sc;
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); setPtr(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  onPress();
+});
+cv.addEventListener('pointermove', setPtr);
+const endPress = e => { setPtr(e); onRelease(); };
+cv.addEventListener('pointerup', endPress);
+cv.addEventListener('pointercancel', endPress);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => { if (e.code === 'Space' && mode === 'play') { e.preventDefault(); if (!e.repeat) onPress(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') onRelease(); });
+addEventListener('resize', resize);
+
+// ---------- stage flow ----------
+function startStage(n) {
+  hideOv();
+  document.getElementById('home').classList.add('hidden');
+  document.getElementById('map').classList.add('hidden');
+  cv.classList.remove('hidden');
+  S = { stage: n, cfg: stageCfg(n), band: bandOf(n), t: 0, score: 0, n: 0, combo: 0, shake: 0, hold: 0, humT: 0, breathing: false, cough: 0, coughs: 0,
+        p: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 13, swell: 0, flash: 0, rot: 0 },
+        ents: [], fx: [], sp: { g: 0.5, t: 1.5, d: 0, b: 0, r: 4 }, reason: '' };
+  mode = 'play';
+}
+
+function showMap(from) {
+  hideOv();
+  mode = 'map';
+  cv.classList.add('hidden');
+  document.getElementById('home').classList.add('hidden');
+  document.getElementById('map').classList.remove('hidden');
+  renderMap(from);
+}
+
+function showHome() {
+  hideOv();
+  mode = 'home';
+  cv.classList.add('hidden');
+  document.getElementById('map').classList.add('hidden');
+  document.getElementById('home').classList.remove('hidden');
+}
+
+function win() {
+  const n = S.stage;
+  mode = 'win';
+  snd.win();
+  progress.best[n] = Math.max(progress.best[n] || 0, S.score);
+  progress.unlocked = Math.max(progress.unlocked, Math.min(TOTAL_STAGES, n + 1));
+  lastWon = n;
+  saveProgress();
+  if (n >= TOTAL_STAGES) {
+    showOv('All 100 stages cleared!', 'Score ' + S.score, 'You reached the bottom of the Abyss.', [{ label: 'Back to path', fn: () => showMap(n), pri: true }]);
+  } else {
+    showOv('Stage ' + n + ' cleared', 'Score ' + S.score, 'Stage ' + (n + 1) + ' unlocked', [
+      { label: 'Play stage ' + (n + 1), fn: () => startStage(n + 1), pri: true },
+      { label: 'Back to path', fn: () => showMap(n) }
+    ]);
+  }
+}
+
+function fail() {
+  const n = S.stage;
+  mode = 'dead';
+  S.shake = 12; snd.fail();
+  progress.best[n] = Math.max(progress.best[n] || 0, S.score);
+  saveProgress();
+  showOv('Stage ' + n + ' failed', S.score + ' / ' + S.cfg.goal, S.reason + ' (alive ' + S.t.toFixed(1) + 's, coughs ' + S.coughs + ')', [
+    { label: 'Retry', fn: () => startStage(n), pri: true },
+    { label: 'Back to path', fn: () => showMap() }
+  ]);
+}
+
+function showOv(title, big, sub, buttons) {
+  document.getElementById('ovT').textContent = title;
+  document.getElementById('ovB').textContent = big;
+  document.getElementById('ovS').textContent = sub;
+  const box = document.getElementById('ovBtns');
+  box.innerHTML = '';
+  for (const b of buttons) {
+    const el = document.createElement('button');
+    el.textContent = b.label;
+    if (b.pri) el.className = 'pri';
+    el.onclick = b.fn;
+    box.appendChild(el);
+  }
+  document.getElementById('ov').classList.remove('hidden');
+}
+function hideOv() { document.getElementById('ov').classList.add('hidden'); }
+
+// ---------- stage path map ----------
+const COLW = 360, GAP = 96, TOPPAD = 90;
+const TOTAL = TOPPAD * 2 + (TOTAL_STAGES - 1) * GAP;
+function nodePos(n) {
+  const i = n - 1;
+  return { x: COLW / 2 + 110 * Math.sin(i * 0.9), y: TOTAL - TOPPAD - i * GAP };
+}
+
+function renderMap(from) {
+  const path = document.getElementById('path');
+  path.innerHTML = '';
+  path.style.height = TOTAL + 'px';
+  const cur = Math.min(progress.unlocked, TOTAL_STAGES);
+  const band = bandOf(cur);
+  document.getElementById('map').style.setProperty('--top', band.top);
+
+  // dotted line through every stage
+  const pts = [];
+  for (let n = 1; n <= TOTAL_STAGES; n++) { const p = nodePos(n); pts.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); }
+  path.innerHTML = `<svg width="${COLW}" height="${TOTAL}"><polyline points="${pts.join(' ')}" fill="none" stroke="#155e75" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 14"/></svg>`;
+
+  for (let n = 1; n <= TOTAL_STAGES; n++) {
+    const p = nodePos(n);
+    const el = document.createElement('div');
+    el.className = 'node ' + (n < cur ? 'done' : n === cur ? 'cur' : '');
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    el.textContent = n;
+    if (n <= cur) el.onclick = () => startStage(n);
+    path.appendChild(el);
+  }
+
+  const marker = document.createElement('div');
+  marker.id = 'marker';
+  const start = from && from !== cur && from < cur ? from : cur;
+  const sp = nodePos(start);
+  marker.style.left = sp.x + 'px';
+  marker.style.top = sp.y + 'px';
+  path.appendChild(marker);
+  if (start !== cur) {
+    setTimeout(() => { const cp = nodePos(cur); marker.style.left = cp.x + 'px'; marker.style.top = cp.y + 'px'; }, 350);
+  }
+
+  document.getElementById('mapInfo').textContent = 'Stage ' + cur + ' of ' + TOTAL_STAGES + '  ·  ' + band.name;
+  const scroll = document.getElementById('scroll');
+  const cp = nodePos(cur);
+  scroll.scrollTop = Math.max(0, cp.y - innerHeight / 2 + 40);
+}
+
+// ---------- gameplay ----------
+function onPress() {
+  if (mode !== 'play') return;
+  if (S.cough > 0) return;                    // you can't breathe while coughing
+  audioCtx();
+  snd.inhale();
+  S.breathing = true; S.hold = 0; S.n = 0; S.combo = 0; S.humT = 0;
+}
+function onRelease() {
+  if (mode !== 'play' || !S || !S.breathing) return;
+  S.breathing = false;
+  const lost = S.combo;
+  blast(S.hold);
+  if (lost > 0) popText(S.p.x, S.p.y - 30, 'combo x' + multOf(lost).toFixed(1) + ' lost');
+  S.hold = 0; S.n = 0; S.combo = 0;           // blowing out resets the greed counter and the multiplier
+}
+
+function make(k, x, y, ang, spd) {
+  const K = KIND[k];
+  return { k, x, y, r: K.r, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+           puff: 0, big: false, rot: rnd(0, 6.283), trail: [] };
+}
+
+function spawnGold() {
+  if (S.ents.filter(e => e.k === 'g').length >= 40) return;
+  for (let i = 0; i < 20; i++) {
+    const x = rnd(M + 20, W - M - 20), y = rnd(M + 20, H - M - 20);
+    if (Math.hypot(x - S.p.x, y - S.p.y) > 110) { S.ents.push(make('g', x, y, 0, 0)); return; }
+  }
+}
+function spawnRare() {
+  if (S.ents.filter(e => e.k === 'r').length >= 2) return;
+  for (let i = 0; i < 20; i++) {
+    const x = rnd(M + 20, W - M - 20), y = rnd(M + 20, H - M - 20);
+    if (Math.hypot(x - S.p.x, y - S.p.y) > 130) { S.ents.push(make('r', x, y, rnd(0, 6.283), KIND.r.base)); return; }
+  }
+}
+function spawnDanger(k) {
+  if (S.ents.filter(e => e.k === k).length >= CAP[k]) return;
+  const r = KIND[k].r, side = Math.floor(Math.random() * 4);
+  let x, y;
+  if (side === 0) { x = rnd(M + r, W - M - r); y = M + r; }
+  else if (side === 1) { x = rnd(M + r, W - M - r); y = H - M - r; }
+  else if (side === 2) { x = M + r; y = rnd(M + r, H - M - r); }
+  else { x = W - M - r; y = rnd(M + r, H - M - r); }
+  const ang = Math.atan2(H / 2 - y, W / 2 - x) + rnd(-0.7, 0.7);
+  S.ents.push(make(k, x, y, ang, KIND[k].base * S.cfg.speed));
+}
+
+// Blow out: everything near you is blasted. Strength depends on how long you held.
+function blast(h) {
+  const p = S.p, b = Math.min(h / 2, 1);
+  const R = 60 + 140 * b, J = 150 + 550 * b;
+  S.fx.push({ type: 'ring', x: p.x, y: p.y, R, life: 0.4, max: 0.4 });
+  S.fx.push({ type: 'wave', x: p.x, y: p.y, R, b, life: 0.7, max: 0.7 });   // bigger shockwave for bigger blasts
+  burst(p.x, p.y, '#bae6fd', Math.round(8 + 14 * b));                     // bubbles released with the breath
+  S.shake = Math.max(S.shake, 10 * b);
+  snd.blast(b);
+  snd.hum(b);
+  for (const e of S.ents) {
+    const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d > R + e.r) continue;
+    const f = 1 - 0.5 * Math.min(d / R, 1), nx = dx / d, ny = dy / d;
+    if (e.k === 'g' || e.k === 'r') { e.vx = nx * J * f * 0.7; e.vy = ny * J * f * 0.7; continue; }
+    const m = e.k === 'b' ? 4 : 1;
+    e.vx += nx * J * f / m; e.vy += ny * J * f / m;
+    e.puff = 1.1;                             // pushed away; comes back after this
+    e.big = b >= 0.75 && e.k !== 'b';         // only a big blast can smash it into a wall
+  }
+}
+
+function bounce(e) {
+  let imp = 0; const r = e.r;
+  if (e.x < M + r) { imp = Math.max(imp, -e.vx); e.x = M + r; e.vx = Math.abs(e.vx); }
+  else if (e.x > W - M - r) { imp = Math.max(imp, e.vx); e.x = W - M - r; e.vx = -Math.abs(e.vx); }
+  if (e.y < M + r) { imp = Math.max(imp, -e.vy); e.y = M + r; e.vy = Math.abs(e.vy); }
+  else if (e.y > H - M - r) { imp = Math.max(imp, e.vy); e.y = H - M - r; e.vy = -Math.abs(e.vy); }
+  return imp;
+}
+
+function burst(x, y, c, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, 6.283), s = rnd(60, 220);
+    S.fx.push({ type: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, c, life: 0.5, max: 0.5 });
+  }
+}
+function popText(x, y, s) { S.fx.push({ type: 'text', x, y, s, life: 0.7, max: 0.7 }); }
+
+// A smashed urchin bursts into three gold coins and adds to the combo.
+function shatter(x, y) {
+  S.score += 5;
+  S.combo += 2;
+  S.shake = Math.max(S.shake, 4);
+  snd.smash();
+  for (let j = 0; j < 3; j++) S.ents.push(make('g', x, y, rnd(0, 6.283), rnd(120, 200)));
+  burst(x, y, '#c084fc', 16);
+  popText(x, y - 14, 'SMASH +5');
+}
+
+function die(k) {
+  const names = { t: 'a sea urchin', d: 'a barb fish', b: 'a falling rock' };
+  if (S.breathing && S.hold > 2) S.reason = 'You held too long and swelled into a target. Let go sooner.';
+  else if (S.breathing) S.reason = 'Caught mid-breath by ' + names[k] + '. Blow it away earlier.';
+  else if (S.cough > 0) S.reason = "You were coughing and couldn't blow.";
+  else S.reason = 'Hit by ' + names[k] + ' with your breath already out.';
+  fail();
+}
+
+function update(dt) {
+  const p = S.p, cfg = S.cfg;
+  S.t += dt;
+
+  // Steering: the player drifts toward the pointer. Slower while swollen or coughing.
+  const top = (S.cough > 0 ? 0.3 : 1) * (1 - 0.2 * p.swell) * 340;
+  const dx = ptr.x - p.x, dy = ptr.y - p.y, d = Math.hypot(dx, dy);
+  let tvx = 0, tvy = 0;
+  if (d > 1) { const s = Math.min(d * 5, top); tvx = dx / d * s; tvy = dy / d * s; }
+  p.vx += (tvx - p.vx) * Math.min(1, dt * 10);
+  p.vy += (tvy - p.vy) * Math.min(1, dt * 10);
+  p.x = clamp(p.x + p.vx * dt, M + p.r, W - M - p.r);
+  p.y = clamp(p.y + p.vy * dt, M + p.r, H - M - p.r);
+
+  // Breath: holding swells you, and too long makes you cough. A low hum climbs while you hold.
+  if (S.breathing) {
+    S.hold += dt;
+    S.humT -= dt;
+    if (S.humT <= 0) { snd.hold(Math.min(S.hold / cfg.cough, 1)); S.humT = 0.5; }
+    if (S.hold >= cfg.cough) {
+      S.breathing = false; S.hold = 0; S.n = 0; S.combo = 0; S.cough = 1.3; S.coughs++;
+      S.shake = Math.max(S.shake, 4); snd.cough();
+      p.flash = 0.6; burst(p.x, p.y, '#cbd5e1', 10);
+    }
+  }
+  if (S.cough > 0) S.cough = Math.max(0, S.cough - dt);
+  if (p.flash > 0) p.flash -= dt;
+  const swellT = S.breathing ? Math.min(S.hold / 3, 1) : 0;
+  p.swell += (swellT - p.swell) * Math.min(1, dt * 6);
+  p.r = 13 * (1 + 0.5 * p.swell);
+  p.rot += dt * 0.6;
+
+  // Spawns: gold steadily; rare gems now and then; urchins from the start;
+  // barb fish at 18s (stage 3+); rocks at 40s (stage 12+).
+  const sp = S.sp, T = S.t, sm = cfg.spawn;
+  sp.g -= dt; sp.t -= dt; sp.d -= dt; sp.b -= dt; sp.r -= dt;
+  if (sp.g <= 0) { spawnGold(); sp.g = Math.max(0.2, 0.5 - T * 0.002) / sm; }
+  if (sp.r <= 0) { spawnRare(); sp.r = Math.max(6, 11 - T * 0.02) / sm; }
+  if (sp.t <= 0) { spawnDanger('t'); sp.t = Math.max(0.5, 1.4 - T * 0.012) / sm; }
+  if (T >= 18 && S.stage >= 3 && sp.d <= 0) { spawnDanger('d'); sp.d = Math.max(1.2, 3 - (T - 18) * 0.04) / sm; }
+  if (T >= 40 && S.stage >= 12 && sp.b <= 0) { spawnDanger('b'); sp.b = Math.max(4, 9 - (T - 40) * 0.05) / sm; }
+
+  // Entities
+  for (let i = S.ents.length - 1; i >= 0; i--) {
+    const e = S.ents[i], K = KIND[e.k];
+    const ex = p.x - e.x, ey = p.y - e.y, ed = Math.hypot(ex, ey) || 1;
+    const ux = ex / ed, uy = ey / ed;
+    const base = K.base ? K.base * cfg.speed : 0;
+
+    if (e.puff > 0) {                          // blasted: flying away, no pull
+      e.puff -= dt;
+      const f = Math.exp(-dt * 2.2); e.vx *= f; e.vy *= f;
+    } else if (S.breathing && (e.k !== 'r' || S.hold >= RARE_HOLD)) {
+      // inhale: everything chases you (rare gems only at a big breath)
+      const a = K.pull * cfg.pull * (1 + S.hold * 0.5) / (1 + ed / 140);
+      e.vx += ux * a * dt; e.vy += uy * a * dt;
+      const maxP = K.maxP * cfg.pull, s2 = Math.hypot(e.vx, e.vy);
+      if (s2 > maxP) { e.vx *= maxP / s2; e.vy *= maxP / s2; }
+    } else if (e.k === 'g') {                  // coins sit still when you're not breathing
+      const f = Math.exp(-dt * 2.5); e.vx *= f; e.vy *= f;
+    } else {                                   // thorns, darts, boulders, gems drift at their base speed
+      if (e.k === 't') { e.vx += ux * 25 * dt; e.vy += uy * 25 * dt; }
+      if (e.k === 'b') { e.vx += ux * 12 * dt; e.vy += uy * 12 * dt; }
+      const s2 = Math.hypot(e.vx, e.vy) || 1, k2 = Math.min(1, dt * 1.5), tgt = base / s2;
+      e.vx += (e.vx * tgt - e.vx) * k2; e.vy += (e.vy * tgt - e.vy) * k2;
+    }
+
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    e.rot += dt * (e.k === 't' ? 1.5 : e.k === 'b' ? 0.8 : 2);
+    if (e.k === 'r') { e.trail.push({ x: e.x, y: e.y }); if (e.trail.length > 4) e.trail.shift(); }
+    const imp = bounce(e);
+    if (imp > 200 && e.big && e.puff > 0) { shatter(e.x, e.y); S.ents.splice(i, 1); continue; }
+
+    const dist = Math.hypot(p.x - e.x, p.y - e.y);
+    if (e.k === 'g' || e.k === 'r') {
+      if (dist < p.r + e.r + 12) {
+        let base = 1;
+        if (S.breathing) { S.n++; S.combo++; base = e.k === 'r' ? 6 : S.n; }   // greed: 1, 2, 3 ...; gems are worth 6
+        const v = Math.round(base * multOf(S.combo));
+        S.score += v;
+        if (e.k === 'r') snd.gem(); else snd.coin(S.breathing ? S.n : 0);
+        popText(e.x, e.y, '+' + v);
+        S.ents.splice(i, 1);
+      }
+    } else if (dist < p.r + e.r * 0.8) {
+      die(e.k);
+      return;
+    }
+  }
+
+  for (let i = S.fx.length - 1; i >= 0; i--) {
+    const f = S.fx[i];
+    f.life -= dt;
+    if (f.type === 'spark') { f.x += f.vx * dt; f.y += f.vy * dt; const q = Math.exp(-dt * 4); f.vx *= q; f.vy *= q; }
+    if (f.type === 'text') f.y -= 30 * dt;
+    if (f.life <= 0) S.fx.splice(i, 1);
+  }
+
+  S.shake *= Math.exp(-dt * 8);
+  if (S.score >= cfg.goal) win();
+}
+
+// ---------- drawing ----------
+function mix(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = s => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+
+// Ambient decor (no gameplay): bubbles rising and kelp swaying on the seabed.
+const AMB = Array.from({ length: 28 }, () => ({ x: rnd(M, W - M), y0: rnd(0, H), r: rnd(1.5, 4), sp: rnd(18, 40), ph: rnd(0, 6.28) }));
+const KELP = Array.from({ length: 7 }, (_, i) => ({ x: M + 40 + i * (W - 2 * M - 80) / 6, ph: rnd(0, 6.28), h: rnd(120, 200) }));
+
+function drawBackground() {
+  const P = S.band;
+  // water column, coloured by depth band
+  const grd = g.createLinearGradient(0, M, 0, H - M);
+  grd.addColorStop(0, P.top); grd.addColorStop(0.6, P.mid); grd.addColorStop(1, P.bot);
+  g.fillStyle = grd; g.strokeStyle = P.edge; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(M, M, W - 2 * M, H - 2 * M, 22); g.fill(); g.stroke();
+
+  g.save();
+  g.beginPath(); g.roundRect(M, M, W - 2 * M, H - 2 * M, 22); g.clip();
+
+  // light beams from the surface
+  for (let i = 0; i < 3; i++) {
+    const x = 180 + i * 220 + Math.sin(TIME * 0.3 + i) * 20;
+    g.fillStyle = P.beam;
+    g.beginPath(); g.moveTo(x, M); g.lineTo(x + 60, M); g.lineTo(x + 160, H - M); g.lineTo(x + 100, H - M); g.closePath(); g.fill();
+  }
+
+  // seabed
+  g.fillStyle = P.bed; g.fillRect(M, H - M - 34, W - 2 * M, 34);
+
+  // kelp (or the depth band's equivalent)
+  for (const k of KELP) {
+    g.strokeStyle = P.kelp; g.lineCap = 'round';
+    let px = k.x, py = H - M - 30;
+    for (let j = 1; j <= 9; j++) {
+      const nx = k.x + Math.sin(TIME * 0.9 + k.ph + j * 0.5) * (4 + j * 1.6), ny = H - M - 30 - j * (k.h / 9);
+      g.lineWidth = 6 - j * 0.45;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+      px = nx; py = ny;
+    }
+  }
+
+  // rising ambient bubbles
+  for (const b of AMB) {
+    const y = H - M - ((b.y0 + TIME * b.sp) % (H - 2 * M));
+    const x = b.x + Math.sin(TIME + b.ph) * 4;
+    g.strokeStyle = 'rgba(186,230,253,0.25)'; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(x, y, b.r, 0, 6.283); g.stroke();
+  }
+  g.restore();
+}
+
+function drawEnt(e) {
+  const dist = Math.hypot(S.p.x - e.x, S.p.y - e.y);
+  if (e.k === 'g') {
+    // coins glow when a breath is pulling them in
+    if (S.breathing && dist < 170) {
+      g.fillStyle = 'rgba(255,209,102,0.2)'; g.beginPath(); g.arc(e.x, e.y, e.r * 2.2, 0, 6.283); g.fill();
+    }
+    g.fillStyle = '#ffd166'; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 6.283); g.fill();
+    g.strokeStyle = '#f4a300'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#fff6cf'; g.beginPath(); g.arc(e.x - 2, e.y - 2, e.r * 0.35, 0, 6.283); g.fill();
+  } else if (e.k === 'r') {
+    // violet crystal with a teal halo, a trail, and a pulsing sparkle
+    const pulse = 1 + 0.15 * Math.sin(TIME * 10);
+    for (let i = 0; i < e.trail.length; i++) {
+      const t = e.trail[i];
+      g.fillStyle = `rgba(167,139,250,${0.08 + 0.05 * i})`;
+      g.beginPath(); g.arc(t.x, t.y, e.r * (0.4 + 0.12 * i), 0, 6.283); g.fill();
+    }
+    g.fillStyle = 'rgba(94,234,212,0.22)'; g.beginPath(); g.arc(e.x, e.y, e.r * 2.6, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(94,234,212,0.5)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(e.x, e.y, e.r * 2, 0, 6.283); g.stroke();
+    g.fillStyle = '#a78bfa'; g.strokeStyle = '#ddd6fe'; g.lineWidth = 1.5; g.beginPath();
+    g.moveTo(e.x, e.y - e.r * pulse * 1.3); g.lineTo(e.x + e.r * pulse, e.y);
+    g.lineTo(e.x, e.y + e.r * pulse * 1.3); g.lineTo(e.x - e.r * pulse, e.y);
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(e.x, e.y, 1.6, 0, 6.283); g.fill();
+  } else if (e.k === 't') {
+    // sea urchin: dark body with radiating spines
+    const body = e.puff > 0 ? '#e9d5ff' : '#581c87';
+    g.strokeStyle = e.puff > 0 ? '#faf5ff' : '#c084fc'; g.lineWidth = 2.5;
+    for (let i = 0; i < 12; i++) {
+      const a = e.rot + i * Math.PI / 6;
+      g.beginPath();
+      g.moveTo(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8);
+      g.lineTo(e.x + Math.cos(a) * e.r * 1.6, e.y + Math.sin(a) * e.r * 1.6);
+      g.stroke();
+    }
+    g.fillStyle = body; g.beginPath(); g.arc(e.x, e.y, e.r * 0.85, 0, 6.283); g.fill();
+    g.fillStyle = '#a855f7'; g.beginPath(); g.arc(e.x, e.y, e.r * 0.3, 0, 6.283); g.fill();
+  } else if (e.k === 'd') {
+    // barb fish: a red arrow with a motion streak behind it
+    const a = Math.atan2(e.vy, e.vx), sp = Math.hypot(e.vx, e.vy);
+    const len = Math.min(40, sp * 0.1);
+    const tx = e.x - Math.cos(a) * len, ty = e.y - Math.sin(a) * len;
+    const sg = g.createLinearGradient(tx, ty, e.x, e.y);
+    sg.addColorStop(0, 'rgba(248,113,113,0)'); sg.addColorStop(1, 'rgba(252,165,165,0.7)');
+    g.strokeStyle = sg; g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(tx, ty); g.lineTo(e.x, e.y); g.stroke();
+    g.fillStyle = '#f87171'; g.beginPath();
+    g.moveTo(e.x + Math.cos(a) * 15, e.y + Math.sin(a) * 15);
+    g.lineTo(e.x + Math.cos(a + 2.5) * 8, e.y + Math.sin(a + 2.5) * 8);
+    g.lineTo(e.x + Math.cos(a - 2.5) * 8, e.y + Math.sin(a - 2.5) * 8);
+    g.closePath(); g.fill();
+  } else {
+    // barnacled rock
+    g.fillStyle = '#64748b'; g.strokeStyle = '#94a3b8'; g.lineWidth = 3;
+    g.beginPath(); g.arc(e.x, e.y, e.r, 0, 6.283); g.fill(); g.stroke();
+    g.fillStyle = '#e2e8f0';
+    for (let i = 0; i < 3; i++) {
+      const a = e.rot + i * 2.1;
+      g.beginPath(); g.arc(e.x + Math.cos(a) * e.r * 0.45, e.y + Math.sin(a) * e.r * 0.45, 2.5, 0, 6.283); g.fill();
+    }
+  }
+}
+
+function drawPlayer() {
+  const p = S.p;
+  const f = S.breathing ? Math.min(S.hold / S.cfg.cough, 1) : 0;
+  // heartbeat: the diver thumps harder the longer the hold runs
+  const beat = f > 0.5 ? 0.05 * (f - 0.5) * 2 * Math.max(0, Math.sin(TIME * (6 + 10 * f))) : 0;
+  const r = p.r * (1 + beat);
+  // cough wobble
+  const wob = S.cough > 0 ? Math.sin(TIME * 30) * 2.5 : 0;
+  const x = p.x + wob, y = p.y;
+
+  // breath ring: fills while you hold; green to red as the cough nears
+  g.strokeStyle = 'rgba(224,242,254,0.12)'; g.lineWidth = 4;
+  g.beginPath(); g.arc(x, y, r + 9, 0, 6.283); g.stroke();
+  if (f > 0) {
+    g.strokeStyle = mix('#4ade80', '#ef4444', f); g.lineWidth = 4;
+    g.beginPath(); g.arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + 6.283 * f); g.stroke();
+  }
+
+  // diver: a round helmet, lit from the top left
+  const col = S.cough > 0 ? ((Math.floor(TIME * 12) % 2) ? '#94a3b8' : '#475569') : mix('#38bdf8', '#fb923c', p.swell);
+  const grad = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.2, x, y, r);
+  grad.addColorStop(0, '#e0f2fe'); grad.addColorStop(1, col);
+  g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  g.strokeStyle = '#e0f2fe'; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(x, y, r * 0.62, Math.PI * 1.1, Math.PI * 1.45); g.stroke();
+
+  if (S.cough > 0) {
+    g.fillStyle = '#e2e8f0'; g.font = 'bold 14px system-ui'; g.textAlign = 'center';
+    g.fillText('COUGH', x, y - r - 16);
+  } else {
+    g.fillStyle = '#052e3a';
+    g.beginPath(); g.arc(x - r * 0.3, y - 2, 2.2, 0, 6.283); g.fill();
+    g.beginPath(); g.arc(x + r * 0.3, y - 2, 2.2, 0, 6.283); g.fill();
+  }
+}
+
+// Warning cues: a glow on the wall where a dart or rock is entering.
+function drawEdgeCues() {
+  const a = 0.35 + 0.25 * Math.sin(TIME * 8);
+  g.lineWidth = 8; g.lineCap = 'round';
+  for (const e of S.ents) {
+    if ((e.k !== 'd' && e.k !== 'b') || e.puff > 0) continue;
+    g.strokeStyle = `rgba(248,113,113,${a})`;
+    g.beginPath();
+    if (e.x < M + 70) { g.moveTo(M, e.y - 30); g.lineTo(M, e.y + 30); }
+    else if (e.x > W - M - 70) { g.moveTo(W - M, e.y - 30); g.lineTo(W - M, e.y + 30); }
+    else if (e.y < M + 70) { g.moveTo(e.x - 30, M); g.lineTo(e.x + 30, M); }
+    else if (e.y > H - M - 70) { g.moveTo(e.x - 30, H - M); g.lineTo(e.x + 30, H - M); }
+    else continue;
+    g.stroke();
+  }
+}
+
+function drawFx() {
+  for (const f of S.fx) {
+    const k = Math.max(0, f.life / f.max);
+    if (f.type === 'ring') {
+      g.strokeStyle = `rgba(103,232,249,${0.6 * k})`; g.lineWidth = 4;
+      g.beginPath(); g.arc(f.x, f.y, f.R * (1 - k), 0, 6.283); g.stroke();
+    } else if (f.type === 'wave') {
+      // shockwave: a wide, fading ring that grows past the blast radius
+      g.strokeStyle = `rgba(186,230,253,${0.35 * k * f.b})`; g.lineWidth = 2 + 10 * f.b * k;
+      g.beginPath(); g.arc(f.x, f.y, f.R * (1.25 - 0.3 * k), 0, 6.283); g.stroke();
+    } else if (f.type === 'text') {
+      g.globalAlpha = k; g.fillStyle = '#f0f9ff'; g.font = 'bold 16px system-ui'; g.textAlign = 'center';
+      g.fillText(f.s, f.x, f.y); g.globalAlpha = 1;
+    } else if (f.type === 'spark') {
+      // sparks are drawn as bubbles
+      g.globalAlpha = k; g.strokeStyle = f.c; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(f.x, f.y, 2 + 2 * k, 0, 6.283); g.stroke(); g.globalAlpha = 1;
+    }
+  }
+}
+
+function drawHUD() {
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left'; g.fillStyle = '#e0f2fe'; g.font = 'bold 20px system-ui';
+  g.fillText('Stage ' + S.stage + '  ·  ' + S.band.name, M, 24);
+  g.textAlign = 'right'; g.font = 'bold 20px system-ui';
+  g.fillText(S.score + ' / ' + S.cfg.goal, W - M, 24);
+  if (S.breathing) {
+    const m = multOf(S.combo);
+    g.textAlign = 'center'; g.font = '15px system-ui';
+    g.fillStyle = m >= 4 ? '#fde68a' : m >= 2 ? '#67e8f9' : '#7dd3fc';   // combo colour warms as it grows
+    g.fillText('next gold ' + (S.n + 1) + '  ·  combo x' + m.toFixed(1), W / 2, 24);
+  }
+
+  // progress toward the goal
+  const pw = 300, px = W / 2 - pw / 2;
+  g.fillStyle = '#0c3b52'; g.fillRect(px, 30, pw, 3);
+  g.fillStyle = '#fde68a'; g.fillRect(px, 30, pw * Math.min(1, S.score / S.cfg.goal), 3);
+}
+
+function draw() {
+  if (mode === 'map' || mode === 'home') return;
+  const shx = (Math.random() * 2 - 1) * S.shake, shy = (Math.random() * 2 - 1) * S.shake;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#031a26'; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(sc, 0, 0, sc, ox + shx * sc, oy + shy * sc);
+
+  drawBackground();
+
+  // suction rings stream into you while you inhale
+  if (S.breathing) {
+    for (let i = 0; i < 3; i++) {
+      const ph = (TIME * 1.6 + i / 3) % 1;
+      g.strokeStyle = `rgba(125,211,252,${0.35 * ph})`; g.lineWidth = 2;
+      g.beginPath(); g.arc(S.p.x, S.p.y, 30 + 220 * (1 - ph), 0, 6.283); g.stroke();
+    }
+  }
+
+  for (const e of S.ents) drawEnt(e);
+  drawEdgeCues();
+  drawFx();
+  drawPlayer();
+
+  // edge vignette: the arena closes in as you swell; cough greys it out
+  const vin = (S.breathing ? 0.2 + 0.5 * S.p.swell : 0);
+  g.save();
+  g.beginPath(); g.roundRect(M, M, W - 2 * M, H - 2 * M, 22); g.clip();
+  if (vin > 0.01) {
+    const vg = g.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.62);
+    vg.addColorStop(0, 'rgba(3,26,38,0)'); vg.addColorStop(1, `rgba(3,26,38,${vin})`);
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
+  if (S.cough > 0) { g.fillStyle = 'rgba(148,163,184,0.2)'; g.fillRect(0, 0, W, H); }
+  g.restore();
+
+  drawHUD();
+}
+
+function frame(now) {
+  TIME = now / 1000;
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (mode === 'play') update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+let last = performance.now();
+
+// home page bubbles (decor only)
+(function buildHomeBubbles() {
+  const home = document.getElementById('home');
+  for (let i = 0; i < 14; i++) {
+    const b = document.createElement('div');
+    const d = rnd(20, 90);
+    b.className = 'bub';
+    b.style.left = rnd(0, 100) + '%';
+    b.style.width = b.style.height = d + 'px';
+    b.style.animationDuration = rnd(9, 20) + 's';
+    b.style.animationDelay = -rnd(0, 20) + 's';
+    home.insertBefore(b, home.firstChild);
+  }
+})();
+
+resize();
+document.querySelectorAll('.muteBtn').forEach(b => { b.textContent = muted ? 'Sound off' : 'Sound on'; });
+showHome();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

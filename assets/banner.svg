@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="0%" r="110%">
+      <stop offset="0%" stop-color="#0d4a5e"/>
+      <stop offset="45%" stop-color="#072234"/>
+      <stop offset="100%" stop-color="#020b14"/>
+    </radialGradient>
+    <radialGradient id="orb" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#e0f7ff"/>
+      <stop offset="45%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="400" fill="url(#bg)"/>
+  <g fill="none" stroke="#7dd3fc" stroke-opacity="0.12" stroke-width="1.5">
+    <circle cx="260" cy="200" r="150"/>
+    <circle cx="260" cy="200" r="200"/>
+    <circle cx="260" cy="200" r="250"/>
+  </g>
+  <circle cx="260" cy="200" r="110" fill="#38bdf8" opacity="0.35" filter="url(#glow)"/>
+  <circle cx="260" cy="200" r="92" fill="url(#orb)"/>
+  <g fill="none" stroke="#bae6fd" stroke-opacity="0.22" stroke-width="1.2">
+    <circle cx="820" cy="120" r="34"/>
+    <circle cx="930" cy="300" r="22"/>
+    <circle cx="1050" cy="150" r="46"/>
+    <circle cx="700" cy="320" r="16"/>
+  </g>
+  <text x="560" y="200" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="96" font-weight="200" letter-spacing="30" fill="#eefcff">GULP</text>
+  <text x="566" y="254" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" letter-spacing="6" fill="#7dd3fc" fill-opacity="0.85">HOLD TO BREATHE IN  ·  LET GO TO BLOW OUT</text>
+</svg>
